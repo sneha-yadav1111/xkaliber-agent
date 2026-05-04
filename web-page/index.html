@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xkaliber Agent | Local AI System Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;900&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --matrix-green: #00ff00;
+            --matrix-dark: #003300;
+            --matrix-light: #00cc00;
+            --matrix-glow: 0 0 10px #00ff00, 0 0 20px #00ff00, 0 0 40px #00ff00;
+            --matrix-glow-subtle: 0 0 5px #00ff0080, 0 0 10px #00ff0040;
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #0d1117;
+            --bg-card: rgba(0, 20, 0, 0.6);
+            --glass-border: rgba(0, 255, 0, 0.2);
+            --text-primary: #00ff00;
+            --text-secondary: #00cc00;
+            --text-muted: #008800;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #matrix-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--matrix-green), transparent);
+            opacity: 0.5;
+        }
+
+        .glass-card:hover {
+            border-color: var(--matrix-green);
+            box-shadow: var(--matrix-glow-subtle);
+            transform: translateY(-5px);
+            transition: all 0.3s ease;
+        }
+
+        .section {
+            padding: 6rem 0;
+        }
+
+        .section-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 900;
+            text-align: center;
+            margin-bottom: 3rem;
+            text-shadow: var(--matrix-glow);
+            position: relative;
+            display: inline-block;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--matrix-green), transparent);
+        }
+
+        .animate-on-scroll {
+            opacity: 0;
+            transform: translateY(50px);
+            transition: all 0.8s ease;
+        }
+
+        .animate-on-scroll.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .glitch-text {
+            position: relative;
+            animation: glitch 3s infinite;
+        }
+
+        @keyframes glitch {
+            0%, 90%, 100% { transform: translate(0); }
+            92% { transform: translate(-2px, 2px); }
+            94% { transform: translate(2px, -2px); }
+            96% { transform: translate(-2px, -2px); }
+            98% { transform: translate(2px, 2px); }
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px #00ff0040; }
+            50% { box-shadow: 0 0 40px #00ff0080, 0 0 60px #00ff0040; }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes typing {
+            from { width: 0; }
+            to { width: 100%; }
+        }
+
+        @keyframes blink {
+            50% { border-color: transparent; }
+        }
+
+        .nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(10, 10, 10, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 1rem 2rem;
+        }
+
+        .nav-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nav-logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: var(--matrix-green);
+            text-decoration: none;
+            text-shadow: var(--matrix-glow);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-links a:hover {
+            color: var(--matrix-green);
+            text-shadow: var(--matrix-glow-subtle);
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--matrix-green);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            padding-top: 80px;
+        }
+
+        .hero-content {
+            max-width: 900px;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            padding: 0.5rem 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--matrix-green);
+            border-radius: 50px;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+            animation: pulse-glow 2s infinite;
+        }
+
+        .hero-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 900;
+            margin-bottom: 1rem;
+            text-shadow: var(--matrix-glow);
+            line-height: 1.1;
+        }
+
+        .hero-subtitle {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            min-height: 2rem;
+        }
+
+        .terminal-text {
+            display: inline-block;
+            overflow: hidden;
+            white-space: nowrap;
+            border-right: 3px solid var(--matrix-green);
+            animation: typing 3s steps(40) forwards, blink 0.7s infinite;
+        }
+
+        .hero-description {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            margin-bottom: 3rem;
+            line-height: 1.8;
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 1rem 2.5rem;
+            border: 2px solid var(--matrix-green);
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--matrix-green);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            background: transparent;
+            color: var(--matrix-green);
+            box-shadow: var(--matrix-glow);
+            transform: scale(1.05);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--matrix-green);
+        }
+
+        .btn-secondary:hover {
+            background: var(--matrix-green);
+            color: var(--bg-primary);
+            box-shadow: var(--matrix-glow);
+            transform: scale(1.05);
+        }
+
+        .install-command {
+            background: #000;
+            border: 1px solid var(--matrix-green);
+            border-radius: 8px;
+            padding: 1.5rem 2rem;
+            margin-top: 3rem;
+            font-size: 1.1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .install-command::before {
+            content: '$';
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--matrix-green);
+            font-weight: bold;
+        }
+
+        .install-command code {
+            margin-left: 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        .install-command:hover {
+            box-shadow: var(--matrix-glow-subtle);
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .feature-card {
+            padding: 2rem;
+            transition: all 0.4s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 0 30px #00ff0040;
+        }
+
+        .feature-icon {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+            border: 2px solid var(--matrix-green);
+            border-radius: 12px;
+            background: rgba(0, 255, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .feature-card:hover .feature-icon {
+            background: var(--matrix-green);
+            box-shadow: var(--matrix-glow);
+            transform: rotate(5deg);
+        }
+
+        .feature-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--matrix-green);
+        }
+
+        .feature-description {
+            color: var(--text-muted);
+            line-height: 1.7;
+            font-size: 0.95rem;
+        }
+
+        .architecture-section {
+            background: var(--bg-secondary);
+        }
+
+        .architecture-diagram {
+            background: #000;
+            border: 1px solid var(--matrix-green);
+            border-radius: 16px;
+            padding: 3rem;
+            margin-top: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .arch-layer {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .arch-node {
+            background: var(--bg-card);
+            border: 2px solid var(--matrix-green);
+            border-radius: 12px;
+            padding: 1.5rem 2rem;
+            text-align: center;
+            min-width: 200px;
+            transition: all 0.3s ease;
+        }
+
+        .arch-node:hover {
+            box-shadow: var(--matrix-glow);
+            transform: scale(1.05);
+        }
+
+        .arch-node-title {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--matrix-green);
+        }
+
+        .arch-node-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .arch-connector {
+            display: flex;
+            justify-content: center;
+            color: var(--matrix-green);
+            font-size: 2rem;
+            margin: 1rem 0;
+            animation: float 2s ease-in-out infinite;
+        }
+
+        .arch-connector-down::before {
+            content: '↓';
+        }
+
+        .arch-connector-bidirectional::before {
+            content: '⟷';
+        }
+
+        .setup-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 3rem;
+            flex-wrap: wrap;
+        }
+
+        .setup-tab {
+            padding: 1rem 2rem;
+            background: transparent;
+            border: 2px solid var(--glass-border);
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .setup-tab:hover, .setup-tab.active {
+            border-color: var(--matrix-green);
+            color: var(--matrix-green);
+            background: rgba(0, 255, 0, 0.1);
+        }
+
+        .setup-content {
+            display: none;
+        }
+
+        .setup-content.active {
+            display: block;
+        }
+
+        .setup-step {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            align-items: flex-start;
+        }
+
+        .step-number {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--matrix-green);
+            color: var(--bg-primary);
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 1.5rem;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            color: var(--matrix-green);
+        }
+
+        .step-description {
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            background: #000;
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-size: 0.9rem;
+        }
+
+        .code-block code {
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+
+        .code-block .comment {
+            color: #666;
+        }
+
+        .code-block .command {
+            color: var(--matrix-green);
+        }
+
+        .code-block .highlight {
+            color: #ffaa00;
+        }
+
+        .demo-section {
+            text-align: center;
+        }
+
+        .video-container {
+            max-width: 900px;
+            margin: 2rem auto;
+            border: 2px solid var(--matrix-green);
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: var(--matrix-glow-subtle);
+        }
+
+        .video-placeholder {
+            background: #000;
+            padding: 4rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+        }
+
+        .video-placeholder-icon {
+            font-size: 4rem;
+            color: var(--matrix-green);
+            animation: pulse-glow 2s infinite;
+        }
+
+        .use-cases-section {
+            background: var(--bg-secondary);
+        }
+
+        .use-cases-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .use-case-item {
+            background: var(--bg-card);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .use-case-item:hover {
+            border-color: var(--matrix-green);
+            box-shadow: var(--matrix-glow-subtle);
+            transform: translateY(-5px);
+        }
+
+        .use-case-item span {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        .tech-stack {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            margin-top: 3rem;
+        }
+
+        .tech-badge {
+            background: var(--bg-card);
+            border: 1px solid var(--glass-border);
+            border-radius: 50px;
+            padding: 0.8rem 1.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .tech-badge:hover {
+            border-color: var(--matrix-green);
+            color: var(--matrix-green);
+            box-shadow: var(--matrix-glow-subtle);
+        }
+
+        .footer {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--glass-border);
+            padding: 3rem 0;
+            text-align: center;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .footer-links a:hover {
+            color: var(--matrix-green);
+            text-shadow: var(--matrix-glow-subtle);
+        }
+
+        .footer-copyright {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.1) 0px,
+                rgba(0, 0, 0, 0.1) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            opacity: 0.1;
+        }
+
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .section-title {
+                font-size: 2rem;
+            }
+
+            .hero-title {
+                font-size: 2.5rem;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .arch-layer {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .setup-step {
+                flex-direction: column;
+            }
+
+            .step-number {
+                margin-bottom: 1rem;
+            }
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+            width: 4px;
+            height: 4px;
+            background: var(--matrix-green);
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+
+        @keyframes particle-float {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.5;
+            }
+            90% {
+                opacity: 0.5;
+            }
+            100% {
+                transform: translateY(-100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="scanlines"></div>
+    <canvas id="matrix-canvas"></canvas>
+
+    <nav class="nav">
+        <div class="nav-content">
+            <a href="#" class="nav-logo glitch-text">⚔️ XKALIBER</a>
+            <ul class="nav-links">
+                <li><a href="#features">Features</a></li>
+                <li><a href="#architecture">Architecture</a></li>
+                <li><a href="#setup">Setup</a></li>
+                <li><a href="#demo">Demo</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-badge animate-on-scroll">🚀 Autonomous Agent System</div>
+            <h1 class="hero-title glitch-text animate-on-scroll">
+                ⚔️ XKALIBER AGENT
+            </h1>
+            <div class="hero-subtitle animate-on-scroll">
+                <span class="terminal-text" id="typing-text"></span>
+            </div>
+            <p class="hero-description animate-on-scroll">
+                Local. Autonomous. Unrestricted. Transform your local AI into a powerful System Agent with full file access, long-term memory, and real-time web connectivity. Works with Ollama and LM Studio.
+            </p>
+            <div class="hero-cta animate-on-scroll">
+                <a href="#setup" class="btn btn-primary">🚀 Get Started</a>
+                <a href="#features" class="btn btn-secondary">📖 Learn More</a>
+            </div>
+            <div class="install-command animate-on-scroll">
+                <code>ollama pull all-minilm</code>
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="section">
+        <div class="container">
+            <h2 class="section-title animate-on-scroll">NEURO-CORE FEATURES</h2>
+            <div class="features-grid">
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">🧠</div>
+                    <h3 class="feature-title">Long-Term Memory</h3>
+                    <p class="feature-description">
+                        Smart VRAM recovery automatically unloads idle models when GPU memory is full. The agent autonomously decides which facts to save with local persistence in ~/.config/xkaliber-agent/.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">💾</div>
+                    <h3 class="feature-title">Live Memory UI</h3>
+                    <p class="feature-description">
+                        Real-time [X MEMS] counter and flashing [SAVING...] indicator. One-click full wipe button to instantly clear all session data and the physical vector database.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">🛡️</div>
+                    <h3 class="feature-title">Secure Bash Execution</h3>
+                    <p class="feature-description">
+                        Run shell commands directly on your host machine. Private sudo UI field handles root privileges safely using sudo -S without ever saving to logs or neural memory.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">🌐</div>
+                    <h3 class="feature-title">Netrunner Web Search</h3>
+                    <p class="feature-description">
+                        Real-time web search via DuckDuckGo with no API keys required. Inject live data into the neural stream for up-to-date responses.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">📱</div>
+                    <h3 class="feature-title">WhatsApp Integration</h3>
+                    <p class="feature-description">
+                        Link your account via QR code to send autonomous notifications directly to your phone. Perfect for alerts and system updates.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">🎙️</div>
+                    <h3 class="feature-title">Piper TTS</h3>
+                    <p class="feature-description">
+                        High-quality, 100% offline Text-to-Speech synthesis. Fast and reliable voice generation without any internet connection.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">📁</div>
+                    <h3 class="feature-title">File Manager</h3>
+                    <p class="feature-description">
+                        Full Read, Write, List, and Delete capabilities. Navigate and manipulate local directory structures seamlessly.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">👁️</div>
+                    <h3 class="feature-title">Multimodal Vision</h3>
+                    <p class="feature-description">
+                        Drag-and-drop images or text files for instant vision analysis. Works with Llava, Bakllava, and other vision models.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">📡</div>
+                    <h3 class="feature-title">Remote Web Interface</h3>
+                    <p class="feature-description">
+                        Turn your host into a localized AI server. Mobile-optimized with dynamic viewports, anti-zoom scaling, and touch-friendly UI.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">⚡</div>
+                    <h3 class="feature-title">Autonomous Agent Mode</h3>
+                    <p class="feature-description">
+                        Toggle the Sys-Access harness for true AI agency. Continuous loop operation with tool selection for complex requests.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">🔌</div>
+                    <h3 class="feature-title">API Interaction</h3>
+                    <p class="feature-description">
+                        Make raw HTTP requests to interact with external REST APIs or local services. Seamless integration with your workflow.
+                    </p>
+                </div>
+
+                <div class="feature-card glass-card animate-on-scroll">
+                    <div class="feature-icon">🖥️</div>
+                    <h3 class="feature-title">CLI Version</h3>
+                    <p class="feature-description">
+                        After installation, type 'xagent' to spawn in terminal. Full-featured command-line interface for power users.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="architecture" class="section architecture-section">
+        <div class="container">
+            <h2 class="section-title animate-on-scroll">SYSTEM ARCHITECTURE</h2>
+            <div class="architecture-diagram animate-on-scroll">
+                <div class="arch-layer">
+                    <div class="arch-node">
+                        <div class="arch-node-title">🎨 Electron UI</div>
+                        <div class="arch-node-desc">Desktop interface with glassmorphic design</div>
+                    </div>
+                    <div class="arch-node">
+                        <div class="arch-node-title">📱 Web Interface</div>
+                        <div class="arch-node-desc">Mobile-accessible localhost server</div>
+                    </div>
+                </div>
+                <div class="arch-connector arch-connector-down"></div>
+                <div class="arch-layer">
+                    <div class="arch-node">
+                        <div class="arch-node-title">⚡ Renderer Process</div>
+                        <div class="arch-node-desc">Markdown rendering, syntax highlighting</div>
+                    </div>
+                    <div class="arch-node">
+                        <div class="arch-node-title">🧠 Memory System</div>
+                        <div class="arch-node-desc">Vector DB + selective learning</div>
+                    </div>
+                    <div class="arch-node">
+                        <div class="arch-node-title">🔧 Tool Engine</div>
+                        <div class="arch-node-desc">File, bash, API, TTS tools</div>
+                    </div>
+                </div>
+                <div class="arch-connector arch-connector-down"></div>
+                <div class="arch-layer">
+                    <div class="arch-node">
+                        <div class="arch-node-title">🦙 Ollama / LM Studio</div>
+                        <div class="arch-node-desc">Local LLM inference engine</div>
+                    </div>
+                </div>
+                <div class="arch-connector arch-connector-down"></div>
+                <div class="arch-layer">
+                    <div class="arch-node">
+                        <div class="arch-node-title">🌐 Internet / Filesystem</div>
+                        <div class="arch-node-desc">Netrunner + local resources</div>
+                    </div>
+                    <div class="arch-node">
+                        <div class="arch-node-title">📲 WhatsApp</div>
+                        <div class="arch-node-desc">Notification delivery</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="use-cases" class="section use-cases-section">
+        <div class="container">
+            <h2 class="section-title animate-on-scroll">COMMON USE CASES</h2>
+            <div class="use-cases-grid">
+                <div class="use-case-item animate-on-scroll">
+                    <span>🔧 Engineering</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>🐛 Troubleshooting</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>🌐 Live Search</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>📊 System Status Review</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>📱 App Control</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>🔍 Debugging</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>🖥️ Remote Control</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>💻 Coding</span>
+                </div>
+                <div class="use-case-item animate-on-scroll">
+                    <span>📂 Asset Location</span>
+                </div>
+            </div>
+            <div class="tech-stack animate-on-scroll">
+                <span class="tech-badge">⚡ Electron</span>
+                <span class="tech-badge">🦙 Ollama</span>
+                <span class="tech-badge">🎙️ Piper TTS</span>
+                <span class="tech-badge">🌐 Netrunner</span>
+                <span class="tech-badge">📱 WhatsApp</span>
+                <span class="tech-badge">🧠 Memory</span>
+            </div>
+        </div>
+    </section>
+
+    <section id="setup" class="section">
+        <div class="container">
+            <h2 class="section-title animate-on-scroll">LOCAL SETUP GUIDE</h2>
+            
+            <div class="setup-tabs animate-on-scroll">
+                <button class="setup-tab active" data-tab="windows">🪟 Windows</button>
+                <button class="setup-tab" data-tab="macos">🍎 macOS</button>
+                <button class="setup-tab" data-tab="linux">🐧 Linux</button>
+            </div>
+
+            <div id="windows" class="setup-content active">
+                <div class="glass-card animate-on-scroll">
+                    <div class="setup-step">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install Ollama</h3>
+                            <p class="step-description">Download and install Ollama from the official website. Ollama is required to run local AI models.</p>
+                            <div class="code-block">
+                                <code>
+<span class="highlight"># Download from:</span> https://ollama.com/download<br>
+<span class="highlight"># Or use winget:</span> winget install Ollama.Ollama
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Pull Required Model</h3>
+                            <p class="step-description">Download the all-minilm model for embeddings (required for memory functionality).</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">ollama pull all-minilm</span><br>
+<span class="comment"># Recommended models for best experience:</span>
+<span class="command">ollama pull gemma4</span>
+<span class="command">ollama pull gwen3.5</span>
+<span class="command">ollama pull gwen3.6</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install Node.js</h3>
+                            <p class="step-description">Ensure you have Node.js v18+ installed for running Electron.</p>
+                            <div class="code-block">
+                                <code>
+<span class="highlight"># Download from:</span> https://nodejs.org/<br>
+<span class="comment"># Verify installation:</span>
+<span class="command">node --version</span>
+<span class="command">npm --version</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">4</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Clone & Install Dependencies</h3>
+                            <p class="step-description">Clone the repository and install npm dependencies.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">git clone</span> https://github.com/sneha-yadav1111/xkaliber-agent.git
+<span class="command">cd</span> xkaliber-agent
+<span class="command">npm install</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">5</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Launch Application</h3>
+                            <p class="step-description">Start the Electron application.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">npm start</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">6</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Build Executable (Optional)</h3>
+                            <p class="step-description">Package the application into a standalone .exe file.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">npm run dist</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="macos" class="setup-content">
+                <div class="glass-card animate-on-scroll">
+                    <div class="setup-step">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install Ollama</h3>
+                            <p class="step-description">Install Ollama using Homebrew or download from the website.</p>
+                            <div class="code-block">
+                                <code>
+<span class="highlight"># Using Homebrew (recommended):</span>
+<span class="command">brew install ollama</span><br>
+<span class="highlight"># Or download from:</span> https://ollama.com/download
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Pull Required Model</h3>
+                            <p class="step-description">Download the all-minilm model and recommended LLMs.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">ollama pull all-minilm</span><br>
+<span class="comment"># Recommended models:</span>
+<span class="command">ollama pull gemma4</span>
+<span class="command">ollama pull gwen3.5</span>
+<span class="command">ollama pull gwen3.6</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install Node.js</h3>
+                            <p class="step-description">Install Node.js using Homebrew.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">brew install node</span><br>
+<span class="comment"># Verify:</span>
+<span class="command">node --version</span>
+<span class="command">npm --version</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">4</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Clone & Install Dependencies</h3>
+                            <p class="step-description">Clone the repository and install dependencies.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">git clone</span> https://github.com/sneha-yadav1111/xkaliber-agent.git
+<span class="command">cd</span> xkaliber-agent
+<span class="command">npm install</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">5</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Launch Application</h3>
+                            <p class="step-description">Start the Electron application.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">npm start</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">6</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Build App (Optional)</h3>
+                            <p class="step-description">Package the application into a .app file.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">npm run dist</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="linux" class="setup-content">
+                <div class="glass-card animate-on-scroll">
+                    <div class="setup-step">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install Ollama</h3>
+                            <p class="step-description">Install Ollama using the official installation script.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">curl -fsSL https://ollama.com/install.sh | sh</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Pull Required Model</h3>
+                            <p class="step-description">Download the all-minilm model and recommended LLMs.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">ollama pull all-minilm</span><br>
+<span class="comment"># Recommended models:</span>
+<span class="command">ollama pull gemma4</span>
+<span class="command">ollama pull gwen3.5</span>
+<span class="command">ollama pull gwen3.6</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install Node.js</h3>
+                            <p class="step-description">Install Node.js using your package manager.</p>
+                            <div class="code-block">
+                                <code>
+<span class="highlight"># Ubuntu/Debian:</span>
+<span class="command">curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -</span>
+<span class="command">sudo apt-get install -y nodejs</span><br>
+<span class="highlight"># Arch:</span>
+<span class="command">sudo pacman -S nodejs npm</span><br>
+<span class="highlight"># Fedora:</span>
+<span class="command">sudo dnf install nodejs</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">4</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Clone & Install Dependencies</h3>
+                            <p class="step-description">Clone the repository and install dependencies.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">git clone</span> https://github.com/sneha-yadav1111/xkaliber-agent.git
+<span class="command">cd</span> xkaliber-agent
+<span class="command">npm install</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">5</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Launch Application</h3>
+                            <p class="step-description">Start the Electron application.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">npm start</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">6</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Install CLI (Optional)</h3>
+                            <p class="step-description">For command-line access, ensure xagent is in your PATH.</p>
+                            <div class="code-block">
+                                <code>
+<span class="comment"># After installation, type:</span>
+<span class="command">xagent</span><br>
+<span class="comment"># This spawns the agent in terminal</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setup-step">
+                        <div class="step-number">7</div>
+                        <div class="step-content">
+                            <h3 class="step-title">Build Package (Optional)</h3>
+                            <p class="step-description">Create .AppImage or .deb package.</p>
+                            <div class="code-block">
+                                <code>
+<span class="command">npm run dist</span>
+                                </code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="demo" class="section demo-section">
+        <div class="container">
+            <h2 class="section-title animate-on-scroll">SEE IT IN ACTION</h2>
+            <div class="glass-card animate-on-scroll" style="max-width: 800px; margin: 3rem auto 0; text-align: left;">
+                <h3 style="font-family: 'Orbitron', sans-serif; color: var(--matrix-green); margin-bottom: 1rem;">⚡ Key Capabilities Demo'd:</h3>
+                <ul style="color: var(--text-secondary); line-height: 2; padding-left: 1.5rem;">
+                    <li>Autonomous agent conversations with system access</li>
+                    <li>Real-time web search via Netrunner</li>
+                    <li>File operations and code execution</li>
+                    <li>Long-term memory persistence</li>
+                    <li>Vision analysis with multimodal models</li>
+                    <li>TTS voice synthesis</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-links">
+                <a href="https://github.com/sneha-yadav1111/xkaliber-agent" target="_blank">📂 GitHub</a>
+                <a href="https://ollama.com" target="_blank">🦙 Ollama</a>
+                <a href="#setup">📖 Setup Guide</a>
+                <a href="#features">🎯 Features</a>
+            </div>
+            <p class="footer-copyright">
+                ⚔️ Xkaliber Agent v29 | Built with Electron + Ollama
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('matrix-canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const charArray = chars.split('');
+
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+
+        for (let i = 0; i < columns; i++) {
+            drops[i] = Math.random() * -100;
+        }
+
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(10, 10, 10, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#00ff00';
+            ctx.font = fontSize + 'px JetBrains Mono';
+
+            for (let i = 0; i < drops.length; i++) {
+                const char = charArray[Math.floor(Math.random() * charArray.length)];
+                ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+
+        setInterval(drawMatrix, 50);
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry, index) => {
+                if (entry.isIntersecting) {
+                    setTimeout(() => {
+                        entry.target.classList.add('visible');
+                    }, index * 100);
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.animate-on-scroll').forEach(el => {
+            observer.observe(el);
+        });
+
+        const typingText = "Local. Autonomous. Unrestricted.";
+        const typingElement = document.getElementById('typing-text');
+        let charIndex = 0;
+
+        function typeText() {
+            if (charIndex < typingText.length) {
+                typingElement.textContent += typingText.charAt(charIndex);
+                charIndex++;
+                setTimeout(typeText, 100);
+            }
+        }
+
+        setTimeout(typeText, 1000);
+
+        document.querySelectorAll('.setup-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.setup-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.setup-content').forEach(c => c.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        document.querySelectorAll('.nav-links a').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = link.getAttribute('href');
+                const targetSection = document.querySelector(targetId);
+                targetSection.scrollIntoView({ behavior: 'smooth' });
+            });
+        });
+
+        function createParticle() {
+            const particle = document.createElement('div');
+            particle.classList.add('particle');
+            particle.style.left = Math.random() * 100 + 'vw';
+            particle.style.animationDuration = (Math.random() * 3 + 5) + 's';
+            particle.style.animation = `particle-float ${Math.random() * 3 + 5}s linear forwards`;
+            document.body.appendChild(particle);
+
+            setTimeout(() => {
+                particle.remove();
+            }, 8000);
+        }
+
+        setInterval(createParticle, 500);
+
+        document.querySelectorAll('.feature-card, .arch-node, .use-case-item, .tech-badge').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                el.style.transition = 'all 0.3s ease';
+            });
+        });
+    </script>
+</body>
+</html>
